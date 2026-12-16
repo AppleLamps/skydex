@@ -1,0 +1,74 @@
+{
+ "occ_v2_all": {
+  "fit": "fit_v2_all",
+  "star": {
+   "ra": 250.09437345041837,
+   "dec": -15.265511173952921,
+   "ra_error": 0.0340171717107296,
+   "dec_error": 0.014982685446739197,
+   "pmra": -5.631503721333233,
+   "pmdec": -2.7529123564808144,
+   "pmra_error": 0.0513458177447319,
+   "pmdec_error": 0.03185538947582245,
+   "parallax": 0.07715478682817706,
+   "parallax_error": 0.041944291442632675,
+   "phot_g_mean_mag": 15.872575759887695,
+   "ruwe": 1.0559749603271484,
+   "ref_epoch": 2016.0,
+   "source_id": "4326202879457028352"
+  },
+  "t_ca_utc": "2027-04-21T08:48:57.500",
+  "sep_mas": 3.7548,
+  "sep_km": 173.3705,
+  "cross_track_km": -173.3699,
+  "geocentric_distance_au": 63.6629,
+  "shadow_velocity_kms": 19.1421,
+  "motion_pa_deg": 276.7528,
+  "km_per_mas": 46.1729,
+  "sigma_time_s": 342.6616,
+  "sigma_cross_track_km": 2365.1498,
+  "sigma_cross_track_mas": 51.2238,
+  "mean_cross_track_km_mc": -121.1368,
+  "ndraw": 400,
+  "star_pos_err_mas": [
+   0.5812803767263712,
+   0.36032494605154985
+  ]
+ },
+ "occ_v2_no2026": {
+  "fit": "fit_v2",
+  "star": {
+   "ra": 250.09437345041837,
+   "dec": -15.265511173952921,
+   "ra_error": 0.0340171717107296,
+   "dec_error": 0.014982685446739197,
+   "pmra": -5.631503721333233,
+   "pmdec": -2.7529123564808144,
+   "pmra_error": 0.0513458177447319,
+   "pmdec_error": 0.03185538947582245,
+   "parallax": 0.07715478682817706,
+   "parallax_error": 0.041944291442632675,
+   "phot_g_mean_mag": 15.872575759887695,
+   "ruwe": 1.0559749603271484,
+   "ref_epoch": 2016.0,
+   "source_id": "4326202879457028352"
+  },
+  "t_ca_utc": "2027-04-21T08:52:37.050",
+  "sep_mas": 45.5432,
+  "sep_km": 2102.8285,
+  "cross_track_km": -2102.8285,
+  "geocentric_distance_au": 63.662,
+  "shadow_velocity_kms": 19.1429,
+  "motion_pa_deg": 276.7525,
+  "km_per_mas": 46.1722,
+  "sigma_time_s": 451.5803,
+  "sigma_cross_track_km": 2879.4572,
+  "sigma_cross_track_mas": 62.3635,
+  "mean_cross_track_km_mc": -1994.2103,
+  "ndraw": 400,
+  "star_pos_err_mas": [
+   0.5812803767263712,
+   0.36032494605154985
+  ]
+ }
+}

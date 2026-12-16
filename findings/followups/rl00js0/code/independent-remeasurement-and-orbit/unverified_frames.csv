@@ -1,0 +1,8 @@
+parent_obs_id,expnum,band,mid_utc,predicted_ra_deg,predicted_dec_deg,result,detail
+c4d_210727_023743,1020339,z,2021-07-27T02:38:28.909,245.5393707,-11.6439526,off focal plane,"nearest CCD S19, 1139"" outside"
+c4d_210727_025146,1020346,z,2021-07-27T02:52:31.973,245.5393012,-11.6439772,CCD edge,"on S2 at x=2043 of 2046 (2 px from the edge); not measurable"
+c4d_210727_025345,1020347,z,2021-07-27T02:54:30.755,245.5392915,-11.6439807,off focal plane,"nearest CCD N28, 559"" outside"
+c4d_210915_235925,1033449,i,2021-09-16T00:00:10.537,245.5085459,-11.8395575,on CCD N4 (too shallow),"forced S/N 2.01 (13 of 300 random apertures as bright); 5-sigma limit 22.36 vs object 23.19 (Gaia-G scale), expected S/N about 2.3"
+c4d_210918_235200,1034619,z,2021-09-18T23:52:45.968,245.5275531,-11.8542344,on CCD N17 (too shallow),"forced S/N 1.97 (11 of 300 random apertures as bright); 5-sigma limit 22.75; no detection"
+c4d_210918_235358,1034620,z,2021-09-18T23:54:43.450,245.5275621,-11.8542411,off focal plane,"nearest CCD S14, 373"" outside"
+c4d_230414_084049,1194325,i,2023-04-14T08:41:34.328,247.9234048,-12.8886726,off focal plane,"nearest CCD N29, 211"" outside (parent's coverage table expected S/N 9.52)"
