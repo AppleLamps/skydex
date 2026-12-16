@@ -439,8 +439,9 @@ def render_email(
 def main() -> int:
     ap = argparse.ArgumentParser(description="Send weekly Skydex astronomer digest")
     ap.add_argument("--days", type=int, default=7, help="Lookback window in days")
-    ap.add_argument("--dry-run", action="store_true", help="Print sample digest without sending emails")
-    ap.add_argument("--demo-to", default="", help="Send a single demo digest email to this address")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--dry-run", action="store_true", help="Print sample digest without sending emails")
+    mode.add_argument("--demo-to", default="", help="Send a single demo digest email to this address")
     args = ap.parse_args()
 
     findings = load_recent_findings(args.days)
@@ -464,10 +465,10 @@ def main() -> int:
             print("RESEND_API_KEY not set.", file=sys.stderr)
             return 1
         send_resend_email(resend_key, from_addr, args.demo_to, subj, html_body, text_body)
-        print(f"Sent demo digest to {args.demo_to}: {subj}")
+        print(f"Sent demo digest: {subj}")
         return 0
 
-    if args.dry_run and (not sub_repo or not sub_token):
+    if args.dry_run:
         sample_sub = {"email": "preview@example.edu", "name": "Preview", "uatIds": [1799, 1643, 1705], "topics": ["compact", "extragalactic"]}
         picks = rank_top3(sample_sub, findings, ancestors)
         subj, _, txt = render_email(sample_sub, picks, "https://skydex.org/api/digest/unsubscribe?token=preview")
@@ -477,6 +478,10 @@ def main() -> int:
     if not sub_repo or not sub_token:
         print("SKYDEX_SUBSCRIBERS_REPO / SKYDEX_SUBSCRIBERS_TOKEN not configured; skipping.")
         return 0
+
+    if not resend_key:
+        print("RESEND_API_KEY not set. Use --dry-run to preview.", file=sys.stderr)
+        return 1
 
     subs = load_subscribers(sub_repo, sub_token, sub_path)
     print(f"Loaded {len(subs)} subscriber(s).")
@@ -491,11 +496,8 @@ def main() -> int:
         tok = sign_unsub_token(email, secret)
         unsub_url = f"https://skydex.org/api/digest/unsubscribe?token={urllib.parse.quote(tok)}"
         subj, html_body, text_body = render_email(sub, picks, unsub_url)
-        if args.dry_run or not resend_key:
-            print(f"[DRY RUN] Would send to {email}: {subj} ({', '.join(f['slug'] for f, _ in picks)})")
-        else:
-            send_resend_email(resend_key, from_addr, email, subj, html_body, text_body)
-            sent += 1
+        send_resend_email(resend_key, from_addr, email, subj, html_body, text_body)
+        sent += 1
     print(f"Done. Sent {sent} digest email(s).")
     return 0
 
