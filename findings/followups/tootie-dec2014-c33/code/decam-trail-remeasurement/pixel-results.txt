@@ -1,0 +1,8 @@
+0314 additional_candidate center scores (trail, point, perpendicular): 6.68 4.68 2.45
+0425 additional_candidate center scores (trail, point, perpendicular): 6.08 5.68 3.24
+0439 remeasured center scores (trail, point, perpendicular): 6.31 5.55 2.62
+0508 remeasured center scores (trail, point, perpendicular): 7.27 7.23 3.46
+0625 remeasured center scores (trail, point, perpendicular): 7.13 5.8 2.81
+0131 weak_original center scores (trail, point, perpendicular): 3.72 5.19 3.05
+existing-three shifted >=2 at score >=5: 10 of 1696
+additional-pair shifted >=2 at score >=5: 8 of 1461
