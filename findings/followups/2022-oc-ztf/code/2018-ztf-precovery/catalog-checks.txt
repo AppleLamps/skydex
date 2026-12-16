@@ -1,0 +1,94 @@
+Checked 2026-12-16 UTC. SkyBoT: observer I41; position-error filter disabled. Empty or errored transport is not a valid no-match. Values are nominal separations, not uncertainty-aware exclusions.
+JPL SBDB designation result: solution 1, 34 positions, July 17–20 2022, 3-day span. Endpoint: https://ssd-api.jpl.nasa.gov/sbdb.api?sstr=2022%20OC&full-prec=true
+
+Oct 6: https://ssp.imcce.fr/webservices/skybot/api/conesearch.php?-ep=2018-10-06%2008%3A43%3A42&-ra=10.7330935&-dec=61.308694&-rd=1.5&-observer=I41&-filter=0&-mime=text&-output=basic
+# Flag: 1
+# Ticket: 188469693858194802
+# Num | Name | RA(h) | DE(deg) | Class | Mv | Err(arcsec) | d(arcsec) | dRA(arcsec/h) | dDEC(arcsec/h) | Dg(ua) | Dh(ua) 
+ C/2020 B2 (Lemmon) | C/2020 B2 | 00 34 20.3181 | +61 01 47.113 | Comet | 0.0 | 1.160 | 3862.768 | -25.6709 | 6.508 | 4.62327448453 | 5.24789888111
+
+Oct 9: https://ssp.imcce.fr/webservices/skybot/api/conesearch.php?-ep=2458400.77938755&-ra=10.1829891&-dec=60.8177145&-rd=1&-observer=I41&-filter=0&-mime=text&-output=basic
+# Flag: 1
+# Ticket: 188469687367383810
+# Num | Name | RA(h) | DE(deg) | Class | Mv | Err(arcsec) | d(arcsec) | dRA(arcsec/h) | dDEC(arcsec/h) | Dg(ua) | Dh(ua) 
+ - | 2017 QB2 | 00 40 14.0916 | +61 38 5.898 | NEA>Aten | 22.9 | 7.481 | 2950.196 | -134.6534 | 52.962 | 0.19011403862 | 1.11757225817
+
+Nov 3: https://ssp.imcce.fr/webservices/skybot/api/conesearch.php?-ep=2458425.76218995&-ra=8.0577999&-dec=52.9596486&-rd=0.5&-observer=I41&-filter=0&-mime=text&-output=basic
+# Flag: 1
+# Ticket: 188469684313884202
+# Num | Name | RA(h) | DE(deg) | Class | Mv | Err(arcsec) | d(arcsec) | dRA(arcsec/h) | dDEC(arcsec/h) | Dg(ua) | Dh(ua) 
+ - | 2017 BM263 | 00 34 37.1372 | +53 01 20.223 | Hungaria | 21.4 | 0.000 | 1313.077 | -28.2858 | -28.351 | 0.83447208886 | 1.69123873364 
+ - | 2016 FM90 | 00 34 35.2655 | +53 13 59.949 | MB>Middle | 20.6 | 1.159 | 1610.161 | -50.4095 | 5.873 | 1.11844422690 | 1.95243027221 
+ - | 2016 BT137 | 00 35 26.3404 | +53 00 33.020 | MB>Inner | 23.3 | 3862950.000 | 1747.236 | -32.0287 | -18.353 | 1.55410104290 | 2.36643095677
+
+Nov 7: https://ssp.imcce.fr/webservices/skybot/api/conesearch.php?-ep=2458429.74318914&-ra=8.2980301&-dec=51.2789863&-rd=0.5&-observer=I41&-filter=0&-mime=text&-output=basic
+# Flag: 1
+# Ticket: 188469684588040702
+# Num | Name | RA(h) | DE(deg) | Class | Mv | Err(arcsec) | d(arcsec) | dRA(arcsec/h) | dDEC(arcsec/h) | Dg(ua) | Dh(ua) 
+ 303959 | 2005 YW195 | 00 35 24.2699 | +50 59 48.376 | Mars-Crosser | 19.9 | 0.146 | 1610.320 | -47.9616 | -6.103 | 1.16503274855 | 2.00201162629 
+ - | 2001 SR5 | 00 31 37.8020 | +50 53 38.475 | MB>Inner | 19.7 | 1.548 | 1643.353 | -43.6075 | 2.836 | 0.88111502822 | 1.73558792032
+
+2022 positive control: https://ssp.imcce.fr/webservices/skybot/api/conesearch.php?-ep=2459789.75399301&-ra=279.562719&-dec=9.602284&-rd=0.5&-observer=I41&-filter=0&-mime=text&-output=basic
+# Flag: 1
+# Ticket: 188469684926950608
+# Num | Name | RA(h) | DE(deg) | Class | Mv | Err(arcsec) | d(arcsec) | dRA(arcsec/h) | dDEC(arcsec/h) | Dg(ua) | Dh(ua) 
+ - | 2022 OC | 18 38 14.6595 | +09 36 20.613 | Mars-Crosser | 19.2 | 104075.000 | 13.687 | -40.5921 | 50.317 | 0.80644907198 | 1.71316179726 
+ - | 2025 WZ5 | 18 38 3.5463 | +09 40 28.421 | Trojan | 22.7 | 198075.000 | 310.897 | -15.8143 | -7.120 | 4.12965155526 | 4.94937461163 
+ - | 2019 SC244 | 18 37 36.0091 | +09 33 3.760 | MB>Inner | 22.4 | 0.049 | 606.238 | -33.1034 | -4.501 | 1.61619178249 | 2.48043148817 
+ - | 2017 TR14 | 18 37 58.9475 | +09 20 19.902 | Hungaria | 20.6 | 1.097 | 977.806 | -33.5252 | 5.372 | 0.89041745778 | 1.79187777973 
+ - | 2015 VS196 | 18 36 59.8456 | +09 40 29.330 | Hungaria | 22.5 | 2.317 | 1142.431 | -33.5986 | -9.967 | 1.13648599003 | 2.02045440711 
+ 268639 | 2006 DE114 | 18 37 11.9002 | +09 49 33.196 | Hungaria | 20.4 | 0.004 | 1232.810 | -31.1931 | -44.627 | 1.10725900669 | 1.99238062019 
+ - | 2017 FA28 | 18 39 58.8227 | +09 37 3.248 | MB>Middle | 22.1 | 3.992 | 1535.724 | -25.8792 | -37.058 | 1.79244523366 | 2.65365626948 
+ 423843 | 2006 QW43 | 18 39 49.8167 | +09 48 38.358 | MB>Outer | 20.3 | 0.038 | 1589.313 | -22.6806 | -25.834 | 2.08322450408 | 2.93513102852 
+ - | 2019 GV12 | 18 39 22.8607 | +09 12 59.267 | Trojan | 21.9 | 0.245 | 1713.538 | -15.3255 | -7.765 | 4.27431502521 | 5.09808892563
+1006-jpl attempted: https://ssd-api.jpl.nasa.gov/sb_ident.api?mpc-code=I41&obs-time=2018-10-06T08%3A43%3A41&fov-ra-center=00-42-55.94&fov-dec-center=61-18-31.30&fov-ra-hwidth=0.3&fov-dec-hwidth=0.15&two-pass=true&suppress-first-pass=true&mag-required=false
+1006-mpc attempted: https://www.minorplanetcenter.net/cgi-bin/mpcheck.cgi?year=2018&month=10&day=6.36367748&ra=00+42+55.94&decl=%2B61+18+31.30&radius=30&limit=24&oc=I41&sort=d&mot=s&tmot=s&pdes=u&needed=f&ps=n&type=p
+1009-jpl attempted: https://ssd-api.jpl.nasa.gov/sb_ident.api?mpc-code=I41&obs-time=2018-10-09T06%3A42%3A19&fov-ra-center=00-40-43.92&fov-dec-center=60-49-03.77&fov-ra-hwidth=0.3&fov-dec-hwidth=0.15&two-pass=true&suppress-first-pass=true&mag-required=false
+1009-mpc attempted: https://www.minorplanetcenter.net/cgi-bin/mpcheck.cgi?year=2018&month=10&day=9.27938755&ra=00+40+43.92&decl=%2B60+49+03.77&radius=30&limit=24&oc=I41&sort=d&mot=s&tmot=s&pdes=u&needed=f&ps=n&type=p
+1103-jpl attempted: https://ssd-api.jpl.nasa.gov/sb_ident.api?mpc-code=I41&obs-time=2018-11-03T06%3A17%3A33&fov-ra-center=00-32-13.87&fov-dec-center=52-57-34.73&fov-ra-hwidth=0.3&fov-dec-hwidth=0.15&two-pass=true&suppress-first-pass=true&mag-required=false
+1103-mpc attempted: https://www.minorplanetcenter.net/cgi-bin/mpcheck.cgi?year=2018&month=11&day=3.26218995&ra=00+32+13.87&decl=%2B52+57+34.73&radius=30&limit=24&oc=I41&sort=d&mot=s&tmot=s&pdes=u&needed=f&ps=n&type=p
+1107-jpl attempted: https://ssd-api.jpl.nasa.gov/sb_ident.api?mpc-code=I41&obs-time=2018-11-07T05%3A50%3A11&fov-ra-center=00-33-11.53&fov-dec-center=51-16-44.35&fov-ra-hwidth=0.3&fov-dec-hwidth=0.15&two-pass=true&suppress-first-pass=true&mag-required=false
+1107-mpc attempted: https://www.minorplanetcenter.net/cgi-bin/mpcheck.cgi?year=2018&month=11&day=7.24318914&ra=00+33+11.53&decl=%2B51+16+44.35&radius=30&limit=24&oc=I41&sort=d&mot=s&tmot=s&pdes=u&needed=f&ps=n&type=p
+2022-control-jpl attempted: https://ssd-api.jpl.nasa.gov/sb_ident.api?mpc-code=I41&obs-time=2022-07-29T06%3A05%3A44&fov-ra-center=18-38-15.05&fov-dec-center=09-36-08.22&fov-ra-hwidth=0.3&fov-dec-hwidth=0.15&two-pass=true&suppress-first-pass=true&mag-required=false
+2022-control-mpc attempted: https://www.minorplanetcenter.net/cgi-bin/mpcheck.cgi?year=2022&month=7&day=29.25399301&ra=18+38+15.05&decl=%2B09+36+08.22&radius=30&limit=24&oc=I41&sort=d&mot=s&tmot=s&pdes=u&needed=f&ps=n&type=p
+JPL Small-Body Identification returned no usable comparison (timeouts). Initial MPC input-format errors were resolved by submitting the documented query form with its required TextArea field. Successful MPC results are below. Failed requests were not counted as exclusions.
+
+
+Minor Planet Center MPChecker (read-only form query)
+https://www.minorplanetcenter.net/cgi-bin/mpcheck.cgi
+Station I41; radius 30 arcmin; limiting V=24; all minor planets; quick-look coordinates.
+
+1006 year=2018 month=10 day=6.36367748 ra=00 42 55.94 decl=+61 18 31.30
+No known minor planets, brighter than V = 24.0, were found in the  30.0-arcminute region around R.A. = 00 42 55.94, Decl. = +61 18 31.30 (J2000.0) on 2018 10 06.36 UT.
+
+1009 year=2018 month=10 day=9.27938755 ra=00 40 43.92 decl=+60 49 03.77
+No known minor planets, brighter than V = 24.0, were found in the  30.0-arcminute region around R.A. = 00 40 43.92, Decl. = +60 49 03.77 (J2000.0) on 2018 10 09.28 UT.
+
+1103 year=2018 month=11 day=3.26218995 ra=00 32 13.87 decl=+52 57 34.73
+Object designation         R.A.      Decl.     V       Offsets     Motion/hr   Orbit  Further observations?
+                           h  m  s     °  '  "        R.A.   Decl.  R.A.  Decl.        Comment (Elong/Decl/V at date 1)
+
+         2017 BM263      00 34 37.2 +53 01 21  21.5  21.6E   3.8N    28-    28-    6o  Desirable between 2026 Dec. 16-2027 Jan. 15.  ( 66.7,-18.0,23.8)
+         2016 FM90       00 34 35.4 +53 14 00  20.7  21.3E  16.4N    50-     5+    4o  Very desirable between 2026 Dec. 16-2027 Jan. 15.  ( 71.3,-05.8,22.3)
+
+1107 year=2018 month=11 day=7.24318914 ra=00 33 11.53 decl=+51 16 44.35
+Object designation         R.A.      Decl.     V       Offsets     Motion/hr   Orbit  Further observations?
+                           h  m  s     °  '  "        R.A.   Decl.  R.A.  Decl.        Comment (Elong/Decl/V at date 1)
+
+(303959) 2005 YW195      00 35 24.4 +50 59 48  19.9  20.8E  16.9S    47-     6-   10o  None needed at this time.
+(875234) 2001 SR5        00 31 37.9 +50 53 38  20.2  14.6W  23.1S    43-     2+    6o  None needed at this time.
+
+2022-control year=2022 month=7 day=29.25399301 ra=18 38 15.05 decl=+09 36 08.22
+Object designation         R.A.      Decl.     V       Offsets     Motion/hr   Orbit  Further observations?
+                           h  m  s     °  '  "        R.A.   Decl.  R.A.  Decl.        Comment (Elong/Decl/V at date 1)
+
+         2022 OC         18 38 15.1 +09 36 12  19.4   0.0E   0.1N    40-    50+    3d  Leave for survey recovery.
+         2025 WZ5        18 38 03.6 +09 40 29  22.9   2.8W   4.3N    15-     7-   14d  Leave for survey recovery.
+         2019 SC244      18 37 36.1 +09 33 04  22.6   9.6W   3.1S    33-     4-    4o  Very desirable between 2026 Dec. 30-2027 Jan. 29.  (112.0,+06.3,21.6)
+         2017 TR14       18 37 59.0 +09 20 20  20.8   4.0W  15.8S    33-     5+    3o  Desirable between 2026 Dec. 16-2027 Jan. 15.  ( 63.7,-23.6,23.4)
+         2015 VS196      18 36 59.8 +09 40 29  22.8  18.5W   4.3N    33-     9-    4o  Desirable between 2026 Dec. 16-2027 Jan. 15.  At the first date, object will be within 60 deg of the sun.
+(268639) 2006 DE114      18 37 11.9 +09 49 34  20.5  15.6W  13.4N    31-    44-   12o  None needed at this time.
+         2017 FA28       18 39 58.6 +09 37 05  22.3  25.5E   0.9N    25-    37-    3o  Desirable between 2026 Dec. 16-2027 Jan. 15.  At the first date, object will be within 60 deg of the sun.
+(423843) 2006 QW43       18 39 49.9 +09 48 39  20.4  23.4E  12.5N    22-    25-   12o  None needed at this time.
+         2019 GV12       18 39 22.9 +09 12 59  22.2  16.7E  23.1S    15-     7-    6o  Desirable between 2026 Dec. 16-2027 Jan. 15.  (141.8,-01.4,22.4)
+         2016 FL239      18 36 27.3 +09 48 54  22.1  26.6W  12.8N    19-    22-    2o  Desirable between 2026 Dec. 16-2027 Jan. 15.  At the first date, object will be within 60 deg of the sun.
