@@ -17,3 +17,4 @@ python3 controls.py
 python3 fit.py
 python3 replay.py
 python3 analyze.py
+python3 scan.py

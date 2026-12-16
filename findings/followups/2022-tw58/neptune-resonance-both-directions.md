@@ -1,11 +1,11 @@
 ---
 parent: 2022-tw58
 id: neptune-resonance-both-directions
-title: "2022 TW58’s orbit holds up, but its 23:3 angle with Neptune circulates"
+title: "2022 TW58’s orbit holds up, but it is only intermittently in the 23:3 with Neptune"
 kind: correction
 author: "AppleLamps (@AppleLamps)"
 date: 2026-12-16
-summary: "An independent fit of 28 positions recovers a = 116.8003 au. With JPL DE440s starting states, the 23:3 angle sweeps a full turn in all 49 trial orbits within 1 Myr in each direction. All stay below the 1.5% scattering threshold for 20 Myr each way."
+summary: "An independent fit of 28 positions recovers a = 116.8003 au. With JPL DE440s starting states the 23:3 angle oscillates near the present epoch, then sweeps full turns in all 49 trial orbits within 1 Myr each way. A 51-orbit scan in a finds no lasting libration."
 images:
   figure: findings/followups/2022-tw58/assets/neptune-resonance-both-directions/resonance.png
   figure_caption: "A shows the unwrapped 23:3 angle around the fit epoch. B repeats the earlier 25-orbit test with two planetary initializations. C shows the independent ensemble’s semimajor-axis variation."
@@ -16,6 +16,8 @@ evidence:
     value: "25/25 passed the earlier bounded-angle test with built-in planetary states, 0/25 with DE440s."
   - label: "Independent 49-orbit test"
     value: "All 49 reached a full angular span by 98,500 yr backward and 720,000 yr forward. Maximum fractional range in a over 10 Myr was 0.77% backward and 1.06% forward."
+  - label: "Semimajor-axis scan"
+    value: "51 orbits displaced by −0.40 to +0.60 au, 5 Myr forward. All reached a full turn, the latest at 1,617,500 yr. The nominal orbit kept the angle inside 300° in 32% of 200,000-yr windows."
   - label: "Integrator check"
     value: "IAS15 and 0.25-year WHFast agree within 0.18° in the nominal Jacobi angle over the first 350,000 years forward."
 reproduce:
@@ -44,6 +46,10 @@ reproduce:
       label: "Angle tests, scattering statistics and figure"
     - path: findings/followups/2022-tw58/code/neptune-resonance-both-directions/summary.json
       label: "Per-orbit results and control summaries"
+    - path: findings/followups/2022-tw58/code/neptune-resonance-both-directions/scan.py
+      label: "Semimajor-axis scan around the published orbit"
+    - path: findings/followups/2022-tw58/code/neptune-resonance-both-directions/scan.json
+      label: "Per-orbit scan results"
 ---
 
 ## What changes
@@ -66,3 +72,12 @@ I integrated the published best fit and 48 fresh covariance draws for 20 Myr eac
 
 In a further check, all 11 angles φ + 2kω (k = 0…10) spanned at least one turn within the first million years in every trial in each direction. The original heliocentric angle also spanned 360° within 1 Myr forward for the independent refit and its 24 draws. Other resonant arguments and temporary trapping remain possible.
 
+## Scan around the orbit
+
+*Added 2026-12-16, with a new title. The earlier title said the angle circulates. Panel A shows it oscillating from about 96,500 years before the fit epoch to 281,500 years after.*
+
+The controls displaced by ±1 au only show fast circulation. To map the region between, I shifted the nominal orbit’s a from −0.40 to +0.60 au in 0.02 au steps, keeping e, i and the angles fixed, and ran all 51 orbits 5 Myr forward from DE440s states. Every one reached a full turn. The latest did so at 1,617,500 years, from a start of 117.10 au. Five lasted beyond 1 Myr.
+
+The 36 orbits that started between 116.54 and 117.24 au all alternated between oscillation and circulation. The angle stayed inside 300° for 4% to 68% of sliding 200,000-year windows, and for 32% on the nominal orbit. The eight orbits started at 117.26 au or beyond had no such window. This slice at fixed phase found no stable island near the fit, so a small revision of a alone is unlikely to produce sustained libration.
+
+A second copy of the nominal orbit, equal to roundoff, reached its first full turn at the same 281,500 years and then diverged, with 16% of windows against 32%. Late-time values for single orbits are sensitive at that level. The scan used plain 0.25-year WHFast in rebound 5.2.4 and reproduces the 281,500-year figure from the main runs.
