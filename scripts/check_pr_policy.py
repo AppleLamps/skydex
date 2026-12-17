@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+from pathlib import Path
 import re
 import ssl
 import subprocess
@@ -188,6 +189,48 @@ def check_open_pr_rate_limit(repo: str, pr_author: str, max_open: int) -> str | 
     return None
 
 
+def removed_references(cwd: str, removed: set[str]) -> list[str]:
+    """Check unchanged findings too. The PR checker only sees added or modified files."""
+    if not removed:
+        return []
+    root = Path(cwd).resolve()
+    deleted = {root / name for name in removed}
+    errors = []
+    findings = root / "findings"
+    pages = [*findings.glob("*.md"), *findings.glob("followups/*/*.md")]
+    for page in pages:
+        if page.name.startswith("_") or page.is_symlink() or not page.is_file():
+            continue
+        parts = page.read_text(encoding="utf-8", errors="replace").split("---", 2)
+        if len(parts) != 3 or parts[0]:
+            continue
+        try:
+            meta = yaml.safe_load(parts[1])
+        except yaml.YAMLError:
+            continue  # Syntax errors are handled by the finding checker.
+        if not isinstance(meta, dict):
+            continue
+        refs = []
+        for block, keys in (
+            ("images", ("cutout", "cutouts", "figure")),
+            ("viewer_data", ("cutout_image", "cutout_images", "figure_image", "orbits_file")),
+            ("reproduce", ("files",)),
+        ):
+            data = meta.get(block)
+            if isinstance(data, dict):
+                for key in keys:
+                    value = data.get(key)
+                    refs.extend(value if isinstance(value, list) else [value])
+        for ref in refs:
+            if isinstance(ref, dict):
+                ref = ref.get("src") or ref.get("path") or ref.get("file") or ref.get("url")
+            if not isinstance(ref, str) or ref.strip().startswith(("https://", "http://")):
+                continue
+            if (root / ref.strip().lstrip("./")).resolve() in deleted:
+                errors.append(f"`{page.relative_to(root)}` still references removed file `{ref}`.")
+    return errors
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Enforce skydex PR ownership and rate-limit policy.")
     ap.add_argument("--base-ref", default="origin/main")
@@ -201,7 +244,7 @@ def main() -> int:
     author_lc = args.pr_author.strip().lower()
     is_maintainer = args.author_association.upper() in MAINTAINER_ASSOCS or author_lc in MAINTAINER_LOGINS
 
-    rc, diff_txt = git_out(["diff", "--name-status", f"{args.base_ref}...HEAD"], args.cwd)
+    rc, diff_txt = git_out(["diff", "--name-status", "--no-renames", "-z", f"{args.base_ref}...HEAD"], args.cwd)
     if rc != 0:
         print(f"ERROR: git diff against {args.base_ref} failed.", file=sys.stderr)
         return 1
@@ -213,20 +256,17 @@ def main() -> int:
     non_finding_paths: list[str] = []
     changed_paths: list[str] = []
 
-    for line in diff_txt.splitlines():
-        if not line.strip():
-            continue
-        parts = line.split("\t")
-        status = parts[0]
-        paths = parts[1:]
-        changed_paths.extend(paths)
-        if status.startswith("A") and re.match(r"^findings/[^/_][^/]*\.md$", paths[0]):
+    # Treat a rename as removal of the old path and addition of the new path.
+    # NUL-separated paths preserve spaces, non-ASCII and other quoted filenames.
+    removed: set[str] = set()
+    fields = diff_txt.rstrip("\0").split("\0")
+    for status, p in zip(fields[::2], fields[1::2]):
+        changed_paths.append(p)
+        if status.startswith("A") and re.match(r"^findings/[^/_][^/]*\.md$", p):
             adds_new_finding = True
-        for p in paths:
-            if not p.startswith("findings/"):
-                non_finding_paths.append(p)
+        if not p.startswith("findings/"):
+            non_finding_paths.append(p)
         if status.startswith("D"):
-            p = paths[0]
             if re.match(r"^findings/[^/]+\.md$", p) and not p.startswith("findings/_"):
                 errors.append(
                     f"Do not delete `{p}` (set `withdrawn: true` with a dated entry under `## Corrections` instead)."
@@ -235,23 +275,24 @@ def main() -> int:
                 errors.append(
                     f"Do not delete follow-up `{p}` (set `withdrawn: true` in its frontmatter instead)."
                 )
-        for p in paths:
-            slug = extract_finding_slug(p)
-            fkey = extract_followup_key(p)
-            if slug:
-                exists, _ = base_finding_owners(args.base_ref, slug, args.cwd)
-                if exists:
-                    touched_existing_slugs.add(slug)
-            elif fkey:
-                fexists, _ = base_followup_owners(args.base_ref, fkey[0], fkey[1], args.cwd)
-                if fexists:
-                    touched_existing_followups.add(fkey)
-            elif p in (
-                "findings/_template.md",
-                "findings/followups/_template.md",
-                "findings/_timestamps.json",
-            ) and not is_maintainer:
-                errors.append(f"Only repository maintainers may modify `{p}`.")
+            elif p.startswith("findings/"):
+                removed.add(p)
+        slug = extract_finding_slug(p)
+        fkey = extract_followup_key(p)
+        if slug:
+            exists, _ = base_finding_owners(args.base_ref, slug, args.cwd)
+            if exists:
+                touched_existing_slugs.add(slug)
+        elif fkey:
+            fexists, _ = base_followup_owners(args.base_ref, fkey[0], fkey[1], args.cwd)
+            if fexists:
+                touched_existing_followups.add(fkey)
+        elif p in (
+            "findings/_template.md",
+            "findings/followups/_template.md",
+            "findings/_timestamps.json",
+        ) and not is_maintainer:
+            errors.append(f"Only repository maintainers may modify `{p}`.")
 
     if not is_maintainer:
         unique_changed = sorted(set(changed_paths))
@@ -270,6 +311,8 @@ def main() -> int:
                 f"Total PR payload is {total_bytes / (1024 * 1024):.2f} MB "
                 f"(limit: {MAX_PR_TOTAL_BYTES / (1024 * 1024):.0f} MB)."
             )
+
+    errors.extend(removed_references(args.cwd, removed))
 
     if non_finding_paths and not is_maintainer:
         sample = ", ".join(f"`{p}`" for p in non_finding_paths[:5])
