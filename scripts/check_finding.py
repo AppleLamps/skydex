@@ -144,7 +144,7 @@ KNOWN_ID_PREFIX_RE = re.compile(
 HOST_STAR_KIND_TOKENS = (
     "black-hole", "black_hole", "bh", "companion", "exoplanet", "planet",
     "binary", "multiple", "triple", "dipper", "blackout", "variable",
-    "flare", "debris", "disk", "transit", "eclipse", "eclipsing", "rv",
+    "flare", "debris", "disk", "transit", "eclipse", "eclipsing",
     "microlens", "white-dwarf-binary", "pulsar-binary",
 )
 
@@ -162,7 +162,7 @@ def is_host_star_finding(meta: dict[str, Any]) -> bool:
     if meta.get("moving") is True:
         return False
     kind = str(meta.get("kind") or "").lower()
-    if any(tok in kind for tok in HOST_STAR_KIND_TOKENS):
+    if "rv" in re.split(r"[^a-z0-9]+", kind) or any(tok in kind for tok in HOST_STAR_KIND_TOKENS):
         return True
     return False
 
@@ -310,7 +310,7 @@ def check_simbad(
     host_star_claim: bool = False,
 ) -> tuple[str, str]:
     adql = (
-        f"SELECT TOP 5 main_id, otype, ra, dec "
+        f"SELECT TOP 101 main_id, otype, ra, dec "
         f"FROM basic "
         f"WHERE CONTAINS(POINT('ICRS', ra, dec), CIRCLE('ICRS', {ra:.6f}, {dec:.6f}, {rad_as/3600.0:.6f})) = 1"
     )
@@ -338,11 +338,16 @@ def check_simbad(
                     otype = p[1].strip()
                     hits.append((sep, mid, otype, f"{mid} ({otype}) @ {sep:.1f}\""))
             hits.sort()
+            if len(hits) != len(rows) - 1:
+                last_err = "incomplete SIMBAD rows"
+                continue
             summary = "; ".join(h[3] for h in hits[:3])
-            has_companion_otype = any(
-                h[2] in SIMBAD_COMPANION_OTYPES or any(tok in h[2] for tok in ("BH", "SB*", "EB*", "XB", "Pl"))
-                for h in hits[:3]
-            )
+            companions = [
+                h for h in hits
+                if h[2] in SIMBAD_COMPANION_OTYPES or any(tok in h[2] for tok in ("BH", "SB*", "EB*", "XB", "Pl"))
+            ]
+            if companions and companions[0] not in hits[:3]:
+                summary += "; " + companions[0][3]
             closest_is_declared = bool(
                 hits
                 and (
@@ -350,8 +355,12 @@ def check_simbad(
                     or _norm_id_for_match(hits[0][1].lstrip("* ")) in declared
                 )
             )
-            if (host_star_claim or closest_is_declared) and not has_companion_otype:
-                return "HOST_CATALOGUED", f"{summary} (host star catalogued; no companion/BH/binary otype in SIMBAD)"
+            # A nearby source alone does not identify the host. Require a stellar
+            # class plus a matching ID or close positional agreement.
+            stellar = "*" in hits[0][2]
+            likely_host = closest_is_declared or (host_star_claim and hits[0][0] <= 1.0)
+            if stellar and likely_host and not companions and len(hits) <= 100:
+                return "HOST_CATALOGUED", f"{summary} (stellar match; no companion type in returned rows)"
             return "MATCH_FOUND", summary
         except Exception as exc:
             last_err = str(exc)[:80]
@@ -420,7 +429,7 @@ def check_gaia_dr3(
                 hits.append((sep, sid, f"Gaia DR3 {sid} ({gmag}) @ {sep:.1f}\""))
         hits.sort()
         summary = "; ".join(h[2] for h in hits[:3])
-        if host_star_claim or any(h[1] in declared_gaia for h in hits[:3]):
+        if (host_star_claim and hits and hits[0][0] <= 1.0) or any(h[1] in declared_gaia for h in hits[:3]):
             return "HOST_CATALOGUED", f"{summary} (catalogued host star; see NSS/BH tables below for companion claims)"
         return "MATCH_FOUND", summary
     except Exception as exc:
@@ -534,11 +543,11 @@ def check_gaia_dr4_exoplanets(
     gaia_ids: list[int] | None = None,
 ) -> tuple[str, str]:
     """Fast 2-step lookup in gaiadr4.gaia_exoplanet_candidates (9,595 candidates) via source_id index."""
-    sids: list[int] = list(gaia_ids or [])[:4]
+    sids = set(gaia_ids or [])
     try:
         # Resolve nearby Gaia DR4 source_ids (indexed spatial query, <0.4s)
         cone_adql = (
-            f"SELECT TOP 5 source_id, ra, dec FROM gaiadr4.gaia_source "
+            f"SELECT TOP 101 source_id, ra, dec FROM gaiadr4.gaia_source "
             f"WHERE 1=CONTAINS(POINT('ICRS', ra, dec), CIRCLE('ICRS', {ra:.6f}, {dec:.6f}, {rad_as/3600.0:.6f}))"
         )
         cone_url = "https://gea.esac.esa.int/tap-server/tap/sync?" + urllib.parse.urlencode(
@@ -547,17 +556,22 @@ def check_gaia_dr4_exoplanets(
         ctxt = http_get_text(cone_url, timeout=12)
         crows = parse_csv_rows(ctxt)
         sep_by_id: dict[str, float] = {}
-        if crows and "source_id" in ",".join(crows[0]).lower():
-            for p in crows[1:]:
-                if len(p) >= 3 and p[0]:
-                    sid_i = int(p[0].strip())
-                    if sid_i not in sids:
-                        sids.append(sid_i)
-                    if p[1] and p[2]:
-                        sep_by_id[p[0].strip()] = ang_sep_arcsec(ra, dec, float(p[1]), float(p[2]))
+        if not crows or [col.strip().lower() for col in crows[0]] != ["source_id", "ra", "dec"]:
+            return "UNAVAILABLE", "invalid Gaia DR4 source response"
+        for row in crows[1:]:
+            if len(row) != 3 or not row[0].strip().isdigit():
+                return "UNAVAILABLE", "incomplete Gaia DR4 source row"
+            sid, src_ra, src_dec = int(row[0]), float(row[1]), float(row[2])
+            if not (0 <= src_ra <= 360 and -90 <= src_dec <= 90):
+                return "UNAVAILABLE", "invalid Gaia DR4 source position"
+            sids.add(sid)
+            sep_by_id[str(sid)] = ang_sep_arcsec(ra, dec, src_ra, src_dec)
+        # Limit the GET query size without reporting a partial search as clear.
+        if len(crows) > 101 or len(sids) > 100:
+            return "UNAVAILABLE", "Gaia DR4 search exceeds 100 sources; check manually"
         if not sids:
             return "CLEAR", f"0 Gaia DR4 sources / exoplanet candidates within {rad_as:.0f}\""
-        id_list = ", ".join(str(g) for g in sids[:8])
+        id_list = ", ".join(str(g) for g in sorted(sids))
         adql = (
             "SELECT TOP 5 source_id, gaia_candidate_id, gaia_confirmed_id, solution_type "
             f"FROM gaiadr4.gaia_exoplanet_candidates WHERE source_id IN ({id_list})"
@@ -567,8 +581,11 @@ def check_gaia_dr4_exoplanets(
         )
         txt = http_get_text(url, timeout=12)
         rows = parse_csv_rows(txt)
-        if not rows or rows[0][0].lstrip().startswith("<") or "source_id" not in ",".join(rows[0]).lower():
-            return "UNAVAILABLE", "non-CSV / error response from Gaia DR4 exoplanets TAP"
+        columns = ["source_id", "gaia_candidate_id", "gaia_confirmed_id", "solution_type"]
+        if not rows or [col.strip().lower() for col in rows[0]] != columns:
+            return "UNAVAILABLE", "invalid Gaia DR4 exoplanet response"
+        if any(len(row) != 4 or int(row[0]) not in sids for row in rows[1:]):
+            return "UNAVAILABLE", "invalid Gaia DR4 exoplanet row"
         if len(rows) == 1:
             return "CLEAR", f"0 of 9,595 Gaia DR4 exoplanet candidates within {rad_as:.0f}\""
         hits = []
@@ -577,8 +594,9 @@ def check_gaia_dr4_exoplanets(
                 sid = p[0].strip()
                 cid = p[2].strip() or p[1].strip() or f"Gaia DR4 {sid}"
                 stype = p[3].strip()
-                sep = sep_by_id.get(sid, 0.0)
-                hits.append((sep, f"{cid} ({stype}) @ {sep:.1f}\""))
+                sep = sep_by_id.get(sid)
+                position = f" @ {sep:.1f} arcsec" if sep is not None else " (declared ID)"
+                hits.append((sep if sep is not None else math.inf, f"{cid} ({stype}){position}"))
         hits.sort()
         return "MATCH_FOUND", "; ".join(h[1] for h in hits[:3])
     except Exception as exc:

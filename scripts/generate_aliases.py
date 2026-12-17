@@ -80,7 +80,10 @@ def http_get_json(url: str, timeout: float = 12.0) -> Any:
         headers={"User-Agent": "skydex-aliases/1.0 (+https://skydex.org)"},
     )
     with urllib.request.urlopen(req, timeout=timeout, context=SSL_CTX) as resp:
-        return json.loads(resp.read().decode("utf-8", errors="replace"))
+        result = json.loads(resp.read().decode("utf-8", errors="replace"))
+    if not isinstance(result, dict) or not isinstance(result.get("data"), list):
+        raise ValueError("missing TAP result table")
+    return result
 
 
 def parse_frontmatter(path: pathlib.Path) -> dict[str, Any] | None:
@@ -131,14 +134,8 @@ def query_gaia_dr4(ra: float, dec: float, radius_arcsec: float = 2.5) -> str | N
         "https://gea.esac.esa.int/tap-server/tap/sync"
         f"?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY={urllib.parse.quote(adql)}"
     )
-    try:
-        data = http_get_json(url, timeout=12.0)
-        rows = data.get("data") or []
-        if rows and rows[0]:
-            return f"Gaia DR4 {rows[0][0]}"
-    except Exception:
-        pass
-    return None
+    rows = http_get_json(url, timeout=12.0)["data"]
+    return f"Gaia DR4 {int(rows[0][0])}" if rows else None
 
 
 def query_simbad_aliases(ra: float, dec: float, radius_arcsec: float = 3.0) -> list[str]:
@@ -150,11 +147,11 @@ def query_simbad_aliases(ra: float, dec: float, radius_arcsec: float = 3.0) -> l
         f"WHERE CONTAINS(POINT('ICRS', ra, dec), CIRCLE('ICRS', {ra:.6f}, {dec:.6f}, {rad_deg:.6f})) = 1 "
         "ORDER BY dist ASC"
     )
-    out: list[str] = []
     for base in (
         "https://simbad.cfa.harvard.edu/simbad/sim-tap/sync",
         "https://simbad.cds.unistra.fr/simbad/sim-tap/sync",
     ):
+        out: list[str] = []
         url = f"{base}?request=doQuery&lang=adql&format=json&query={urllib.parse.quote(adql)}"
         try:
             data = http_get_json(url, timeout=12.0)
@@ -176,7 +173,7 @@ def query_simbad_aliases(ra: float, dec: float, radius_arcsec: float = 3.0) -> l
             return out
         except Exception:
             continue
-    return out
+    raise RuntimeError("Both SIMBAD mirrors failed")
 
 
 def query_ned_name(ra: float, dec: float, radius_arcsec: float = 3.0) -> str | None:
@@ -192,17 +189,13 @@ def query_ned_name(ra: float, dec: float, radius_arcsec: float = 3.0) -> str | N
         "https://ned.ipac.caltech.edu/tap/sync"
         f"?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY={urllib.parse.quote(adql)}"
     )
-    try:
-        data = http_get_json(url, timeout=10.0)
-        rows = data.get("data") or []
-        if rows and rows[0] and rows[0][0]:
-            return re.sub(r"\s+", " ", str(rows[0][0])).strip()
-    except Exception:
-        pass
+    rows = http_get_json(url, timeout=10.0)["data"]
+    if rows and rows[0][0]:
+        return re.sub(r"\s+", " ", str(rows[0][0])).strip()
     return None
 
 
-def resolve_for_finding(slug: str, ra: float, dec: float) -> tuple[str, list[str]]:
+def resolve_for_finding(slug: str, ra: float, dec: float) -> tuple[list[str], bool]:
     aliases: list[str] = []
     seen: set[str] = set()
 
@@ -217,14 +210,22 @@ def resolve_for_finding(slug: str, ra: float, dec: float) -> tuple[str, list[str
             seen.add(key)
             aliases.append(clean)
 
-    add(query_gaia_dr4(ra, dec))
-    simbad_ids = query_simbad_aliases(ra, dec)
-    for sid in simbad_ids:
-        add(sid)
-    if not simbad_ids:
-        add(query_ned_name(ra, dec))
-
-    return slug, aliases[:16]
+    complete = True
+    for query in (query_gaia_dr4, query_simbad_aliases, query_ned_name):
+        try:
+            result = query(ra, dec)
+        except Exception as exc:
+            print(f"{slug}: {query.__name__} failed ({type(exc).__name__}), will retry", file=sys.stderr)
+            complete = False
+            continue
+        if isinstance(result, list):
+            for sid in result:
+                add(sid)
+            if result:
+                break  # NED is a fallback for missing SIMBAD IDs.
+        else:
+            add(result)
+    return aliases[:16], complete
 
 
 def main() -> int:
@@ -298,10 +299,16 @@ def main() -> int:
             for fut in concurrent.futures.as_completed(futs):
                 slug, ckey = futs[fut]
                 try:
-                    _, found_aliases = fut.result()
+                    found_aliases, complete = fut.result()
                 except Exception:
-                    found_aliases = []
-                coords_out[slug] = ckey
+                    found_aliases, complete = [], False
+                if complete:
+                    coords_out[slug] = ckey
+                else:
+                    # Only completed lookups (including true zero matches) are cache hits.
+                    coords_out.pop(slug, None)
+                    if prev_coords.get(slug) == ckey and slug in prev_aliases:
+                        found_aliases = prev_aliases[slug]
                 if found_aliases:
                     aliases_out[slug] = found_aliases
                 else:
