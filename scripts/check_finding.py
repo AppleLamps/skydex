@@ -27,7 +27,9 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import csv
+from dataclasses import dataclass
 import datetime as dt
+from functools import cache
 import hashlib
 import io
 import json
@@ -855,36 +857,43 @@ def check_hygiene(paths: list[pathlib.Path]) -> list[str]:
     return errs
 
 
-def load_all_findings(exclude: pathlib.Path | None = None) -> list[tuple[pathlib.Path, dict[str, Any]]]:
+@dataclass
+class Finding:
+    path: pathlib.Path
+    rel: pathlib.Path
+    meta: dict[str, Any]
+    identifiers: set[str]
+    coords: tuple[float | None, float | None, float | None]
+
+
+def load_all_findings(parse) -> list[Finding]:
     entries = []
-    if not FINDINGS_DIR.exists():
-        return entries
     for p in sorted(FINDINGS_DIR.glob("*.md")):
         if p.name.startswith("_"):
             continue
-        if exclude is not None and p.resolve() == exclude.resolve():
-            continue
-        meta, body, err = parse_frontmatter(p)
+        path = p.resolve()
+        meta, _, err = parse(path)
         if meta and not err:
-            entries.append((p, meta))
+            entries.append(Finding(path, p.relative_to(REPO_ROOT), meta,
+                                   extract_identifiers(meta), extract_coords(meta)))
     return entries
 
 
-def check_internal_dupes(target: pathlib.Path, meta: dict[str, Any], others: list[tuple[pathlib.Path, dict[str, Any]]]) -> list[str]:
+def check_internal_dupes(meta: dict[str, Any], others: list[Finding]) -> list[str]:
     flags: list[str] = []
     tid = str(meta.get("id") or "").strip().lower()
     t_ids = extract_identifiers(meta)
     t_ra, t_dec, t_mjd = extract_coords(meta)
     t_mov = is_moving_entry(meta)
 
-    for op, ometa in others:
-        rel = op.relative_to(REPO_ROOT) if op.is_relative_to(REPO_ROOT) else op
+    for other in others:
+        ometa, rel = other.meta, other.rel
         oid = str(ometa.get("id") or "").strip().lower()
         if tid and oid and tid == oid:
             flags.append(f"duplicate `id: {meta.get('id')}` already used in `{rel}`")
 
         # Open-ended cross-domain identifier overlap
-        shared = sorted(t_ids & extract_identifiers(ometa))
+        shared = sorted(t_ids & other.identifiers)
         is_wd = ometa.get("withdrawn") is True or str(ometa.get("status") or "").lower() == "withdrawn"
         okey = f"`{ometa.get('kind')}`" + (", `withdrawn`" if is_wd else "")
         if shared:
@@ -893,11 +902,14 @@ def check_internal_dupes(target: pathlib.Path, meta: dict[str, Any], others: lis
             )
 
         # Spatial cone overlap
-        o_ra, o_dec, o_mjd = extract_coords(ometa)
+        o_ra, o_dec, o_mjd = other.coords
         if t_ra is not None and t_dec is not None and o_ra is not None and o_dec is not None:
             o_mov = is_moving_entry(ometa)
-            sep_as = ang_sep_arcsec(t_ra, t_dec, o_ra, o_dec)
             thresh_as = 7200.0 if (t_mov or o_mov) else 60.0
+            # A declination difference alone can rule out distant pairs.
+            if abs(t_dec - o_dec) * 3600 > thresh_as + 1e-8:
+                continue
+            sep_as = ang_sep_arcsec(t_ra, t_dec, o_ra, o_dec)
             if sep_as <= thresh_as:
                 dt_note = f", Δt={abs(t_mjd - o_mjd):.1f}d" if (t_mjd is not None and o_mjd is not None) else ""
                 sep_str = f"{sep_as/60.0:.2f}'" if sep_as >= 120.0 else f"{sep_as:.1f}\""
@@ -928,6 +940,9 @@ def main() -> int:
         print("No finding files to check.")
         return 0
 
+    # Scope cached YAML to this invocation. Follow-up-only checks need no index.
+    parse = cache(parse_frontmatter)
+    catalog = None
     hard_errors = check_hygiene(paths)
     md_lines = ["## skydex check summary", ""]
 
@@ -1133,7 +1148,8 @@ def main() -> int:
             md_lines.append(f"- **Data / code receipt** `{rel}` — `sha256:{sha}…`")
             continue
 
-        meta, body, err = parse_frontmatter(p)
+        target = p.resolve()
+        meta, body, err = parse(target)
         if err or meta is None:
             hard_errors.append(f"`{rel}`: {err}")
             continue
@@ -1300,14 +1316,16 @@ def main() -> int:
 
         ra, dec, mjd = extract_coords(meta)
         moving = is_moving_entry(meta)
-        others = load_all_findings(exclude=p)
+        if catalog is None:
+            catalog = load_all_findings(parse)
+        others = [entry for entry in catalog if entry.path != target]
         tid = str(meta.get("id") or "").strip().lower()
-        for op, ometa in others:
-            oid = str(ometa.get("id") or "").strip().lower()
+        for other in others:
+            oid = str(other.meta.get("id") or "").strip().lower()
             if tid and oid and tid == oid:
-                orel = op.relative_to(REPO_ROOT) if op.is_relative_to(REPO_ROOT) else op
+                orel = other.rel
                 hard_errors.append(f"`{rel}`: duplicate `id: {meta.get('id')}` already exists in `{orel}`")
-        dupes = check_internal_dupes(p, meta, others)
+        dupes = check_internal_dupes(meta, others)
 
         rows: list[tuple[str, str, str]] = [
             ("Internal skydex dedup", "MATCH_FOUND" if dupes else "CLEAR", "; ".join(dupes) if dupes else f"0 matches across {len(others)} existing finding(s)"),
