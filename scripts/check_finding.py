@@ -118,13 +118,93 @@ VIEWER_REQUIRED_FIELDS: dict[str, list[str]] = {
 }
 
 
-def check_plot_series_labels(series: list[Any], rel: str, prefix: str) -> list[str]:
-    """Ensure every plot series defines a non-empty string `label` (not `name`)."""
+def finite_number(value: Any) -> bool:
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        return False
+    try:
+        return math.isfinite(float(value))
+    except (ValueError, OverflowError):
+        return False
+
+
+def valid_orbit(row: Any) -> bool:
+    if not isinstance(row, dict):
+        return False
+    fields = {"a": "a_au", "e": "e", "i": "i_deg", "node": "node_deg", "peri": "peri_deg"}
+    return all(finite_number(row.get(key, row.get(alias))) for key, alias in fields.items())
+
+
+def check_solar_orbit(data: dict[str, Any]) -> list[str]:
+    errors = []
+    if not any(data.get(k) is not None for k in ("el", "orbits", "orbits_file", "dots")):
+        return ["supply el + obs_jd, orbits, orbits_file or dots"]
+    el = data.get("el")
+    if el is not None:
+        dates = data.get("obs_jd")
+        dates = dates if isinstance(dates, list) else [dates]
+        if not valid_orbit(el) or not all(finite_number(el.get(k)) for k in ("M0", "n", "epoch")):
+            errors.append("el requires finite a, e, i, node, peri, M0, n and epoch")
+        if not dates or not all(finite_number(jd) for jd in dates):
+            errors.append("obs_jd must be a finite Julian date or a nonempty list of dates")
+
+    for field in ("orbits", "orbits_file"):
+        rows = data.get(field)
+        if rows is None:
+            continue
+        if field == "orbits_file":
+            try:
+                if not isinstance(rows, str) or not rows.strip():
+                    raise ValueError("expected a repository-relative CSV or JSON path")
+                ref = pathlib.Path(rows.strip())
+                path = (REPO_ROOT / ref).resolve()
+                if ref.is_absolute() or not path.is_relative_to(REPO_ROOT) or not path.is_file():
+                    raise ValueError("expected a file inside the repository")
+                if path.stat().st_size > MAX_FILE_BYTES:
+                    raise ValueError("catalog exceeds 500 KB")
+                with path.open(encoding="utf-8-sig", newline="") as src:
+                    if path.suffix.lower() == ".csv":
+                        rows = list(csv.DictReader(src, skipinitialspace=True))
+                    elif path.suffix.lower() == ".json":
+                        rows = json.load(src)
+                        if isinstance(rows, dict):
+                            rows = rows.get("orbits")
+                    else:
+                        raise ValueError("expected CSV or JSON")
+            except (ValueError, OSError, csv.Error, RuntimeError) as exc:
+                errors.append(f"invalid orbits_file ({exc})")
+                continue
+        if not isinstance(rows, list) or not rows or not all(valid_orbit(row) for row in rows):
+            errors.append(f"{field} requires orbit rows with finite a, e, i, node and peri")
+
+    dots = data.get("dots")
+    if dots is not None:
+        if not isinstance(dots, list) or not dots:
+            errors.append("dots must be a nonempty list")
+        else:
+            for idx, point in enumerate(dots):
+                if isinstance(point, dict) and all(finite_number(point.get(k)) for k in ("x", "y", "z")):
+                    continue
+                if (isinstance(point, list) and len(point) in (2, 3) and all(map(finite_number, point))
+                        and 0 <= float(point[0]) <= 360 and -90 <= float(point[1]) <= 90):
+                    continue
+                errors.append(f"invalid dots[{idx}] (expected [ra, dec, optional distance] or x/y/z)")
+                break
+    return errors
+
+
+def check_plot_series(series: list[Any], rel: str, prefix: str) -> list[str]:
+    """Require a label and finite numeric rows for each plot series."""
     errs: list[str] = []
     for idx, s in enumerate(series):
         if not isinstance(s, dict):
             errs.append(f"`{rel}`: `{prefix}.series[{idx}]` must be a mapping with `label` and `points`")
             continue
+        points = s.get("points")
+        if not isinstance(points, list) or not points or any(
+            not isinstance(row, list) or len(row) not in (2, 3) or not all(map(finite_number, row))
+            for row in points
+        ):
+            errs.append(f"`{rel}`: `{prefix}.series[{idx}].points` requires finite [x, y] or [x, y, yerr] rows")
         lbl = s.get("label")
         if not isinstance(lbl, str) or not lbl.strip():
             hint = " (found `name` instead — rename `name` to `label`)" if "name" in s else ""
@@ -243,7 +323,7 @@ def extract_coords(meta: dict[str, Any]) -> tuple[float | None, float | None, fl
         ra_f = float(ra) if ra is not None else None
         dec_f = float(dec) if dec is not None else None
         mjd_f = float(mjd) if mjd is not None else None
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None, None, None
     if ra_f is not None and dec_f is not None:
         if not (0.0 <= ra_f <= 360.0 and -90.0 <= dec_f <= 90.0):
@@ -973,6 +1053,7 @@ def main() -> int:
         rel_posix = rel.as_posix() if isinstance(rel, pathlib.Path) else str(rel).replace("\\", "/")
         fup_match = FOLLOWUP_MD_RE.match(rel_posix)
         if fup_match:
+            error_count = len(hard_errors)
             dir_parent, file_slug = fup_match.group(1), fup_match.group(2)
             meta, body_txt, err = parse_frontmatter(p)
             if err or meta is None:
@@ -1056,6 +1137,7 @@ def main() -> int:
                         if ref:
                             fup_img_refs.append((f"images.cutouts[{idx}]", ref))
 
+            visual_errors = len(hard_errors)
             for img_label, img_ref in fup_img_refs:
                 if not img_ref.startswith(("http://", "https://")):
                     img_path = (REPO_ROOT / img_ref.lstrip("./")).resolve()
@@ -1083,11 +1165,13 @@ def main() -> int:
                         f"`{rel}`: `plot` requires real numeric points under `plot.series[*].points`"
                     )
                 else:
-                    hard_errors.extend(check_plot_series_labels(series, rel, "plot"))
-                    n_pts = sum(len(s.get("points", [])) for s in series if isinstance(s, dict))
+                    hard_errors.extend(check_plot_series(series, rel, "plot"))
+                    n_pts = sum(len(s.get("points", [])) for s in series if isinstance(s, dict) and isinstance(s.get("points"), list))
                     fup_visual_bits.append(f"plot ({len(series)} series, {n_pts} pts)")
             if fup_img_refs:
                 fup_visual_bits.append(f"{len(fup_img_refs)} image(s)")
+
+            visuals_ok = len(hard_errors) == visual_errors
 
             # Validate optional attached reproduction files under findings/followups/<parent>/code/<slug>/
             fup_repro = meta.get("reproduce") if isinstance(meta.get("reproduce"), dict) else {}
@@ -1122,10 +1206,13 @@ def main() -> int:
             md_lines.append("")
             md_lines.append("| Check | Result | Detail |")
             md_lines.append("| --- | --- | --- |")
-            md_lines.append(f"| Parent finding | **CLEAR** | `findings/{parent_id}.md` verified |")
-            md_lines.append(f"| Follow-up schema | **CLEAR** | `{fkind}` by `{author}` ({len(ev_rows)} evidence row(s)) |")
+            if parent_id == dir_parent and (FINDINGS_DIR / f"{parent_id}.md").is_file():
+                md_lines.append(f"| Parent finding | **CLEAR** | `findings/{parent_id}.md` verified |")
+            status = "FAIL" if len(hard_errors) > error_count else "CLEAR"
+            md_lines.append(f"| Follow-up schema | **{status}** | `{fkind}` by `{author}` ({len(ev_rows)} evidence row(s)) |")
             if fup_visual_bits:
-                md_lines.append(f"| Visuals | **CLEAR** | {', '.join(fup_visual_bits)} |")
+                visual_status = "CLEAR" if visuals_ok else "FAIL"
+                md_lines.append(f"| Visuals | **{visual_status}** | {', '.join(fup_visual_bits)} |")
             if fup_repro_detail:
                 md_lines.append(f"| Code & calculations | **CLEAR** | {fup_repro_detail} |")
             md_lines.append("")
@@ -1187,6 +1274,17 @@ def main() -> int:
             hard_errors.append(f"`{rel}`: missing `short_description` (plain-English one-liner shown under the title on the homescreen)")
         elif len(sdesc) > 120:
             hard_errors.append(f"`{rel}`: `short_description` is {len(sdesc)} chars (keep <= 120 chars)")
+
+        coords = meta.get("coords")
+        if coords is not None and not isinstance(coords, dict):
+            hard_errors.append(f"`{rel}`: coords must be a mapping")
+        if isinstance(coords, dict):
+            for key, low, high in (("ra_deg", 0, 360), ("dec_deg", -90, 90)):
+                value = coords.get(key)
+                if value is not None and (not finite_number(value) or not low <= float(value) <= high):
+                    hard_errors.append(f"`{rel}`: coords.{key} must be between {low} and {high}")
+            if coords.get("epoch_mjd") is not None and not finite_number(coords["epoch_mjd"]):
+                hard_errors.append(f"`{rel}`: coords.epoch_mjd must be finite")
 
         viewer = str(meta.get("viewer") or "").strip()
         viewer_check: tuple[str, str, str] | None = None
@@ -1273,26 +1371,16 @@ def main() -> int:
                 missing = [k for k in VIEWER_REQUIRED_FIELDS[viewer] if vdata.get(k) is None and meta.get(k) is None]
                 if viewer == "figure" and not (images.get("figure") or vdata.get("figure_image")):
                     missing.append("images.figure")
-                if viewer == "solar-orbit":
-                    has_el = isinstance(vdata.get("el"), dict) and vdata.get("obs_jd") is not None
-                    raw_dots = vdata.get("dots")
-                    has_dots = isinstance(raw_dots, list) and len(raw_dots) > 0
-                    if not has_el and not has_dots:
-                        missing.append("viewer_data.el + obs_jd OR viewer_data.dots")
                 if missing:
                     hard_errors.append(
                         f"`{rel}`: `viewer: {viewer}` requires field(s): {', '.join(missing)}"
                     )
                 elif viewer == "solar-orbit":
-                    has_el = isinstance(vdata.get("el"), dict) and vdata.get("obs_jd") is not None
-                    raw_dots = vdata.get("dots")
-                    n_dots = len(raw_dots) if isinstance(raw_dots, list) else 0
-                    mode_desc = (
-                        f"orbit + {n_dots} dot(s)" if (has_el and n_dots)
-                        else f"{n_dots} unlinked dot(s)" if n_dots
-                        else "fitted Keplerian orbit"
-                    )
-                    viewer_check = ("Viewer schema", "CLEAR", f"`viewer: solar-orbit` ({mode_desc})")
+                    problems = check_solar_orbit(vdata)
+                    hard_errors.extend(f"`{rel}`: solar-orbit: {problem}" for problem in problems)
+                    fields = [k for k in ("el", "orbits", "orbits_file", "dots") if vdata.get(k) is not None]
+                    viewer_check = ("Viewer schema", "FAIL" if problems else "CLEAR",
+                                    "solar-orbit: " + ", ".join(problems or fields))
                 elif viewer in ("data-plot", "graph"):
                     plot_obj = vdata.get("plot") or meta.get("plot")
                     series = plot_obj.get("series") if isinstance(plot_obj, dict) else None
@@ -1304,12 +1392,12 @@ def main() -> int:
                             f"`{rel}`: `viewer: {viewer}` requires real numeric points under `viewer_data.plot.series[*].points`"
                         )
                     else:
-                        label_errs = check_plot_series_labels(series, rel, "viewer_data.plot")
-                        if label_errs:
-                            hard_errors.extend(label_errs)
-                            viewer_check = ("Viewer schema", "FAIL", "`viewer_data.plot.series[*].label` missing")
+                        series_errors = check_plot_series(series, rel, "viewer_data.plot")
+                        if series_errors:
+                            hard_errors.extend(series_errors)
+                            viewer_check = ("Viewer schema", "FAIL", "invalid plot series")
                         else:
-                            n_pts = sum(len(s.get("points", [])) for s in series if isinstance(s, dict))
+                            n_pts = sum(len(s.get("points", [])) for s in series if isinstance(s, dict) and isinstance(s.get("points"), list))
                             viewer_check = ("Viewer schema", "CLEAR", f"`viewer: {viewer}` ({len(series)} series, {n_pts} real points)")
                 else:
                     viewer_check = ("Viewer schema", "CLEAR", f"`viewer: {viewer}` validated for `skydex.org/{meta.get('id')}`")

@@ -47,6 +47,38 @@ class CheckerTests(unittest.TestCase):
         self.assertEqual(result, 1)
         self.assertIn("duplicate", out)
 
+    def test_orbit_batches(self):
+        orbit = dict(a=43, e=0.2, i=7, node=50, peri=20)
+        csv = self.findings / "batch.csv"
+        csv.write_text("a_au,e,i_deg,node_deg,peri_deg\n43,0.2,7,50,20\n")
+        (self.findings / "batch.json").write_text('[{"a":43,"e":0.2,"i":7,"node":50,"peri":20}]')
+        for data in [
+            dict(orbits=[orbit]), dict(orbits_file="findings/batch.csv"),
+            dict(orbits_file="findings/batch.json"),
+            dict(el=dict(orbit, M0=60, n=0.1, epoch=2450000), obs_jd=[2450001, 2450002]),
+            dict(dots=[[30, 10], [20, 30, 40], {"x": 1, "y": 2, "z": 3}]),
+        ]:
+            self.write("batch", viewer="solar-orbit", viewer_data=data)
+            result, output = self.check()
+            self.assertEqual(result, 0, output)
+
+    def test_invalid_orbits(self):
+        (self.findings / "bad.csv").write_text("a,e,i,node,peri\n43,nan,7,50,20\n")
+        for data in [
+            dict(el={}, obs_jd="bad"), dict(orbits=[]), dict(orbits_file="findings/missing.csv"),
+            dict(orbits_file="findings/bad.csv"), dict(dots=[[12, 91]]),
+        ]:
+            self.write("batch", viewer="solar-orbit", viewer_data=data)
+            self.assertEqual(self.check()[0], 1)
+
+    def test_coordinates_and_plot_rows(self):
+        self.write("demo", viewer="sky-cutout", coords=dict(ra_deg=25, dec_deg=117))
+        self.assertEqual(self.check()[0], 1)
+        for points, expected in [([[1, 2], [2, 3, 0.4]], 0), (["nonsense"], 1),
+                                 ([[1, float("nan")]], 1), ([[True, 2]], 1)]:
+            self.write("demo", viewer="graph", plot={"series": [{"label": "Demo", "points": points}]})
+            self.assertEqual(self.check()[0], expected)
+
 
 class CatalogTests(unittest.TestCase):
     def test_host_kind_and_nearby_galaxy(self):
